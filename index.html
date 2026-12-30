@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f7f7f4">
+  <meta name="description" content="GPhere is a community-powered publishing space for useful ideas, stories and perspectives.">
+  <title>GPhere — Ideas belong everywhere</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="announcement"><span class="announcement-dot"></span> A new space for ideas, stories and useful knowledge.</div>
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="GPhere home"><span class="brand-mark">G</span><span>GPhere<span class="brand-period">.</span></span></a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a class="active" href="#explore">Explore</a><a href="#categories">Categories</a><a href="#community">Community</a>
+    </nav>
+    <div class="header-actions"><button class="text-button" data-action="login">Log in</button><button class="button button-dark button-small" data-action="write">Start writing <span>↗</span></button></div>
+    <button class="menu-toggle" aria-label="Open menu" aria-expanded="false">☰</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> THE OPEN PUBLISHING SPACE</div>
+        <h1>Ideas belong<br> <span>everywhere.</span></h1>
+        <p class="hero-description">A place to publish what you know, discover what you don't, and share ideas that move conversations forward.</p>
+        <div class="hero-actions"><a class="button button-dark" href="#explore">Explore stories <span>↘</span></a><button class="button button-light" data-action="write">Publish an article <span>↗</span></button></div>
+        <div class="hero-proof"><div class="proof-avatars"><i>J</i><i>A</i><i>M</i><i>+</i></div><span>Made for curious minds and independent voices.</span></div>
+      </div>
+      <div class="hero-art" aria-label="Abstract editorial illustration"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-card art-card-back"><span>FIELD NOTES / 024</span><b>Think.<br>Write.<br>Share.</b></div><div class="art-card art-card-front"><span class="art-card-label">THE DAILY IDEA</span><div class="art-sun"></div><strong>Make room<br>for new<br>perspectives.</strong><small>GOOD IDEAS TRAVEL.</small></div><div class="art-sticker">YOUR<br>VOICE<br>MATTERS ↗</div></div>
+    </section>
+
+    <section class="content-layout" id="explore">
+      <aside class="sidebar left-sidebar">
+        <div class="side-block"><div class="side-heading">DISCOVER</div><a class="side-link selected" href="#explore"><span>✳</span> For you</a><a class="side-link" href="#latest"><span>◷</span> Latest stories</a><a class="side-link" href="#popular"><span>↗</span> Popular</a></div>
+        <div class="side-block" id="categories"><div class="side-heading">TOPICS</div><button class="topic-link" data-category="All">All topics <span>↗</span></button><button class="topic-link" data-category="Technology">Technology <span>↗</span></button><button class="topic-link" data-category="Business">Business <span>↗</span></button><button class="topic-link" data-category="Design">Design <span>↗</span></button><button class="topic-link" data-category="Lifestyle">Lifestyle <span>↗</span></button><button class="topic-link" data-category="Travel">Travel <span>↗</span></button></div>
+        <div class="side-note"><span class="note-icon">✎</span><b>Have something to say?</b><p>Your next idea could be someone else's favourite read.</p><button data-action="write">Write your first story ↗</button></div>
+      </aside>
+
+      <section class="feed" aria-label="Article feed">
+        <div class="feed-top"><div><div class="eyebrow">THE READING ROOM</div><h2>Stories worth your time<span>.</span></h2></div><label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="Search stories..." aria-label="Search stories"></label></div>
+        <div class="feed-tabs"><button class="feed-tab active" data-filter="All">Featured</button><button class="feed-tab" data-filter="Latest">Latest</button><button class="feed-tab" data-filter="Popular">Popular</button><span class="feed-count" id="feed-count">06 STORIES</span></div>
+        <div class="article-list" id="article-list">
+          <article class="article-card" data-category="Technology" data-title="The small tools quietly changing how we work" data-popular="true"><div class="article-visual visual-tech"><span class="visual-kicker">FUTURE / WORK</span><div class="tech-orb"></div><span class="visual-number">01</span></div><div class="article-body"><div class="article-meta"><span>TECHNOLOGY</span><span>6 MIN READ</span></div><h3>The small tools quietly changing how we work</h3><p>Useful technology doesn't always arrive with a big announcement. Sometimes it simply gives us our time back.</p><div class="author-row"><span class="author-avatar avatar-lilac">RK</span><span><b>Riya Kapoor</b><small>2 days ago</small></span><span class="article-arrow">↗</span></div></div></article>
+          <article class="article-card" data-category="Business" data-title="Build a business people remember" data-popular="true"><div class="article-visual visual-business"><span class="visual-kicker">THE LONG GAME</span><div class="business-shape">MAKE<br>IT<br>MATTER.</div><span class="visual-number">02</span></div><div class="article-body"><div class="article-meta"><span>BUSINESS</span><span>8 MIN READ</span></div><h3>Build a business people remember</h3><p>In a crowded market, clarity and consistency can become your most valuable competitive advantage.</p><div class="author-row"><span class="author-avatar avatar-peach">AS</span><span><b>Arjun Sethi</b><small>3 days ago</small></span><span class="article-arrow">↗</span></div></div></article>
+          <article class="article-card" data-category="Design" data-title="Why the best interfaces feel almost invisible" data-popular="false"><div class="article-visual visual-design"><span class="visual-kicker">DESIGN NOTES</span><div class="design-window"><i></i><i></i><i></i><b>Less,<br>but better.</b></div><span class="visual-number">03</span></div><div class="article-body"><div class="article-meta"><span>DESIGN</span><span>5 MIN READ</span></div><h3>Why the best interfaces feel almost invisible</h3><p>Thoughtful design removes friction, makes choices feel natural, and lets the content take centre stage.</p><div class="author-row"><span class="author-avatar avatar-mint">NM</span><span><b>Neha Mehta</b><small>4 days ago</small></span><span class="article-arrow">↗</span></div></div></article>
+          <article class="article-card" data-category="Lifestyle" data-title="A slower morning is a useful skill" data-popular="false"><div class="article-visual visual-life"><span class="visual-kicker">EVERYDAY RITUALS</span><div class="life-sun"></div><div class="life-type">START<br>SOFTLY.</div><span class="visual-number">04</span></div><div class="article-body"><div class="article-meta"><span>LIFESTYLE</span><span>4 MIN READ</span></div><h3>A slower morning is a useful skill</h3><p>A little intention at the start of the day can change how the rest of it feels.</p><div class="author-row"><span class="author-avatar avatar-yellow">PD</span><span><b>Priya Das</b><small>5 days ago</small></span><span class="article-arrow">↗</span></div></div></article>
+        </div>
+        <div class="empty-state" id="empty-state" hidden><b>No stories found.</b><p>Try another search or topic.</p></div>
+        <button class="load-more" id="load-more">You're all caught up <span>✳</span></button>
+      </section>
+
+      <aside class="sidebar right-sidebar">
+        <div class="side-block"><div class="side-heading">TRENDING TOPICS <span>THIS WEEK</span></div><div class="trend-item"><span class="trend-index">01</span><span><b>Artificial intelligence</b><small>Technology · 128 stories</small></span><span class="trend-up">↗</span></div><div class="trend-item"><span class="trend-index">02</span><span><b>Creator economy</b><small>Business · 86 stories</small></span><span class="trend-up">↗</span></div><div class="trend-item"><span class="trend-index">03</span><span><b>Minimal design</b><small>Design · 64 stories</small></span><span class="trend-up">↗</span></div></div>
+        <div class="community-card" id="community"><div class="community-spark">✳</div><div class="eyebrow">GPHERE COMMUNITY</div><h3>Good ideas grow when they're shared.</h3><p>Join a community built around curiosity, creativity and useful conversations.</p><button class="button button-dark button-full" data-action="signup">Join the community ↗</button></div>
+        <div class="side-block newsletter"><div class="side-heading">A NOTE FROM GPHERE</div><h3>Good reads.<br>Occasionally.</h3><p>A thoughtful selection of stories, sent when there's something worth sharing.</p><form id="newsletter-form"><input type="email" placeholder="Your email address" aria-label="Your email address" required><button aria-label="Subscribe">↗</button></form><small id="newsletter-message">No noise. Unsubscribe anytime.</small></div>
+      </aside>
+    </section>
+  </main>
+  <footer class="site-footer"><a class="brand" href="#"><span class="brand-mark">G</span><span>GPhere<span class="brand-period">.</span></span></a><span>Ideas belong everywhere.</span><div><a href="#explore">Explore</a><a href="#categories">Topics</a><a href="mailto:hello@gphere.com">Contact</a></div><small>© 2026 GPhere. Built for curious minds.</small></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
