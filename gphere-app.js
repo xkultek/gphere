@@ -46,7 +46,14 @@
     if (!user && cta) { cta.textContent = "Start publishing ↗"; cta.dataset.authOpen = ""; delete cta.dataset.gphereAccount; }
   };
   const getCaptcha = () => new Promise((resolve, reject) => {
-    if (!window.turnstile) return reject(new Error("Security check is still loading. Refresh and try again."));
+    if (!window.turnstile) {
+      const started = Date.now();
+      const wait = setInterval(() => {
+        if (window.turnstile) { clearInterval(wait); getCaptcha().then(resolve,reject); }
+        else if (Date.now() - started > 12000) { clearInterval(wait); reject(new Error("Security check could not load. Check your connection and refresh.")); }
+      }, 150);
+      return;
+    }
     const host = $("#gphere-captcha");
     if (!host) return reject(new Error("Security check is unavailable."));
     host.innerHTML = "";
@@ -66,7 +73,7 @@
     const nameWrap = $("#auth-name-wrap");
     if (!nameWrap || $("#auth-username-wrap")) return;
     const wrap = document.createElement("div");
-    wrap.id = "auth-username-wrap";
+    wrap.id = "auth-username-wrap"; wrap.hidden = true;
     wrap.innerHTML = '<label class="auth-field" for="auth-username">Username</label><input class="auth-input" id="auth-username" name="username" type="text" placeholder="Choose a username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}">';
     nameWrap.after(wrap);
     const captcha = document.createElement("div"); captcha.id = "gphere-captcha"; captcha.className = "gphere-captcha";
@@ -80,6 +87,14 @@
     addAuthFields();
     setTimeout(() => { if (window.turnstile && $("#gphere-captcha") && !$("#gphere-captcha").children.length) { try { captchaWidget = window.turnstile.render("#gphere-captcha",{sitekey:TURNSTILE_SITE_KEY,callback:t=>captchaToken=t,"expired-callback":()=>captchaToken=""}); } catch {} } }, 150);
   };
+  ["auth-login-tab","auth-register-tab"].forEach(id => $("#"+id)?.addEventListener("click", () => {
+    const wrap=$("#auth-username-wrap");
+    if(wrap) wrap.hidden=id==="auth-login-tab";
+  }));
+  document.addEventListener("click", event => {
+    const trigger=event.target.closest("[data-auth-open]");
+    if(trigger && user){event.preventDefault();event.stopImmediatePropagation();openDashboard();}
+  }, true);
   const oldAuthOpen = document.querySelectorAll("[data-auth-open]");
   oldAuthOpen.forEach(button => button.addEventListener("click", () => setTimeout(() => {
     addAuthFields();
