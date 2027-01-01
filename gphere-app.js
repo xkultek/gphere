@@ -74,8 +74,12 @@
     if (!nameWrap || $("#auth-username-wrap")) return;
     const wrap = document.createElement("div");
     wrap.id = "auth-username-wrap"; wrap.hidden = true;
-    wrap.innerHTML = '<label class="auth-field" for="auth-username">Username</label><input class="auth-input" id="auth-username" name="username" type="text" placeholder="Choose a username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}">';
+    wrap.innerHTML = '<label class="auth-field" for="auth-username">Username</label><input class="auth-input" id="auth-username" name="username" type="text" placeholder="Choose a username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required><p class="auth-message" id="auth-username-status" aria-live="polite"></p>';
     nameWrap.after(wrap);
+    const confirmWrap = document.createElement("div");
+    confirmWrap.id = "auth-confirm-password-wrap"; confirmWrap.hidden = true;
+    confirmWrap.innerHTML = '<label class="auth-field" for="auth-confirm-password">Confirm password</label><input class="auth-input" id="auth-confirm-password" name="confirmPassword" type="password" placeholder="Enter your password again" autocomplete="new-password" minlength="8">';
+    $("#auth-password")?.parentElement?.insertBefore(confirmWrap, $("#auth-submit"));
     const captcha = document.createElement("div"); captcha.id = "gphere-captcha"; captcha.className = "gphere-captcha";
     $("#auth-submit")?.before(captcha);
     const note = $(".auth-note"); if (note) note.textContent = "Use a valid email address. Verify your email if GPhere asks you to.";
@@ -87,10 +91,43 @@
     addAuthFields();
     setTimeout(() => { if (window.turnstile && $("#gphere-captcha") && !$("#gphere-captcha").children.length) { try { captchaWidget = window.turnstile.render("#gphere-captcha",{sitekey:TURNSTILE_SITE_KEY,callback:t=>captchaToken=t,"expired-callback":()=>captchaToken=""}); } catch {} } }, 150);
   };
-  ["auth-login-tab","auth-register-tab"].forEach(id => $("#"+id)?.addEventListener("click", () => {
-    const wrap=$("#auth-username-wrap");
-    if(wrap) wrap.hidden=id==="auth-login-tab";
-  }));
+  const setAuthMode = isRegister => {
+    const usernameWrap=$("#auth-username-wrap"), confirmWrap=$("#auth-confirm-password-wrap");
+    if(usernameWrap) usernameWrap.hidden=!isRegister;
+    if(confirmWrap) confirmWrap.hidden=!isRegister;
+    const password=$("#auth-password");
+    if(password) password.autocomplete=isRegister?"new-password":"current-password";
+    const confirm=$("#auth-confirm-password");
+    if(confirm) confirm.required=isRegister;
+    const username=$("#auth-username");
+    if(username) username.required=isRegister;
+    showAuthMessage("");
+  };
+  ["auth-login-tab","auth-register-tab"].forEach(id => $("#"+id)?.addEventListener("click", () => setAuthMode(id==="auth-register-tab")));
+  let usernameCheckTimer=null, usernameCheckValue="";
+  const usernameInput=$("#auth-username");
+  usernameInput?.addEventListener("input", () => {
+    const value=usernameInput.value.trim();
+    const status=$("#auth-username-status");
+    usernameCheckValue="";
+    if(status){status.textContent="";status.style.color="";}
+    clearTimeout(usernameCheckTimer);
+    if(!/^[A-Za-z0-9_]{3,24}$/.test(value)) {
+      if(value && status){status.textContent="Use 3–24 letters, numbers or underscores.";status.style.color="#b42318";}
+      return;
+    }
+    if(status) status.textContent="Checking username…";
+    usernameCheckTimer=setTimeout(async()=>{
+      try {
+        const result=await callFunction("gphere-auth",{action:"check_username",username:value});
+        if(usernameInput.value.trim()!==value) return;
+        usernameCheckValue=value;
+        if(status){status.textContent=result.available?"Username is available.":"That username is already taken.";status.style.color=result.available?"#18794e":"#b42318";}
+      } catch(error) {
+        if(usernameInput.value.trim()===value && status){status.textContent="Could not check right now. We’ll verify when you register.";status.style.color="#8a5b00";}
+      }
+    },350);
+  });
   document.addEventListener("click", event => {
     const trigger=event.target.closest("[data-auth-open]");
     if(trigger && user){event.preventDefault();event.stopImmediatePropagation();openDashboard();}
@@ -115,7 +152,13 @@
       if (isRegister) {
         const fullName = $("#auth-display-name").value.trim();
         const username = $("#auth-username")?.value.trim() || "";
+        const confirmPassword = $("#auth-confirm-password")?.value || "";
         if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) throw new Error("Username must be 3–24 letters, numbers or underscores.");
+        if (password !== confirmPassword) throw new Error("The passwords do not match. Please enter them again.");
+        if (usernameCheckValue !== username) {
+          const availability=await callFunction("gphere-auth",{action:"check_username",username});
+          if(!availability.available) throw new Error("That username is already taken. Choose another.");
+        }
         payload = { action:"signup", email:identity, password, fullName, username, captchaToken:token };
       } else payload = { action:"login", identity, password, captchaToken:token };
       const result = await callFunction("gphere-auth", payload);
