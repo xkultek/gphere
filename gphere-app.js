@@ -229,14 +229,6 @@
     if(card){window.renderCommunityArticle(card.dataset.communitySlug);return;}
     if(event.target.closest("[data-gphere-account]")){openDashboard();}
   });
-  window.addEventListener("popstate",()=>{
-    const url=new URL(location.href), slug=url.searchParams.get("community");
-    if(slug) window.renderCommunityArticle(slug,{fromHistory:true});
-    else if(!url.searchParams.get("article")) {
-      const page=url.searchParams.get("page")||"home";
-      if(typeof window.showPage==="function")window.showPage(page,{fromHistory:true});
-    }
-  });
   const initial=new URL(location.href);
   if(initial.searchParams.get("community")) window.renderCommunityArticle(initial.searchParams.get("community"),{fromHistory:true});
   else if(initial.searchParams.get("page")==="community") loadCommunity();
