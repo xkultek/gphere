@@ -1317,7 +1317,11 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
 
       </div>
 
-      <form class="ad-form" id="ad-form">
+      <form class="ad-form" id="ad-form" action="https://formsubmit.co/studio.xkultek@gmail.com" method="POST">
+
+        <input type="hidden" name="_subject" value="New GPhere advertising enquiry">
+        <input type="hidden" name="_template" value="table">
+        <input type="hidden" name="_captcha" value="false">
 
         <label>Your name</label>
         <input class="field" name="name" id="ad-name" required placeholder="Your name">
@@ -1329,12 +1333,10 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
         <input class="field" name="company" id="ad-company" placeholder="Company / brand">
 
         <label>Advertising requirement</label>
-
-        <select class="field" name="requirement" id="ad-requirement">
-          <option>Homepage banner</option>
-          <option>Side advertisement</option>
-          <option>Sponsored article</option>
-          <option>Category promotion</option>
+        <select class="field" name="requirement" id="ad-requirement" required>
+          <option value="Homepage banner">Homepage banner</option>
+          <option value="Blog page banner">Blog page banner</option>
+          <option value="On all banners">On all banners</option>
         </select>
 
         <label>Message</label>
@@ -1345,7 +1347,7 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
         </button>
 
         <p class="form-note" id="form-note">
-          Submit this form to send your advertising enquiry directly to GPhere on WhatsApp.
+          Your enquiry will be sent to the GPhere advertising team by email.
         </p>
 
       </form>
@@ -1826,36 +1828,7 @@ document.getElementById("blog-filters").addEventListener("click", event => {
 
 });
 
-/* SEND ADVERTISING ENQUIRIES TO WHATSAPP */
-
-document.getElementById("ad-form").addEventListener("submit", event => {
-
-  event.preventDefault();
-
-  const name = document.getElementById("ad-name").value.trim();
-  const email = document.getElementById("ad-email").value.trim();
-  const company = document.getElementById("ad-company").value.trim();
-  const requirement = document.getElementById("ad-requirement").value;
-  const message = document.getElementById("ad-message").value.trim();
-
-  const whatsappMessage = [
-    "Hello GPhere! I would like to enquire about advertising.",
-    "",
-    `Name: ${name}`,
-    `Business email: ${email}`,
-    `Company / brand: ${company || "Not provided"}`,
-    `Advertising requirement: ${requirement}`,
-    `Message: ${message || "Not provided"}`
-  ].join("\n");
-
-  const whatsappURL = `https://wa.me/919105365086?text=${encodeURIComponent(whatsappMessage)}`;
-  window.open(whatsappURL, "_blank", "noopener,noreferrer");
-
-  document.getElementById("form-note").textContent =
-    "Your enquiry is ready in WhatsApp. Press Send in WhatsApp to share it with GPhere.";
-
-});
-
+/* Advertising enquiries are submitted by the form directly to the configured email handler. */
 
 
 /* Cursor glow follows the pointer, but disappears over buttons, links and form controls. */
