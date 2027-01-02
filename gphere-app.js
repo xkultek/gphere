@@ -98,8 +98,7 @@
       return;
     }
     const name = currentProfile?.full_name || currentProfile?.username || currentSession.user.email || "My account";
-    root.innerHTML = '<button class="btn-outline" type="button" data-page="write">My workspace</button><button class="btn" type="button" id="header-sign-out">Sign out</button>';
-    $("#header-sign-out")?.addEventListener("click", signOut);
+    root.innerHTML = '<button class="btn-outline" type="button" data-page="workspace">My Workspace</button><button class="account-profile-button" type="button" data-page="profile" aria-label="My profile" title="My profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.8 20c.8-3.4 3.2-5.2 7.2-5.2s6.4 1.8 7.2 5.2"></path></svg></button>';
     const title = $("#header-account");
     title.setAttribute("aria-label", "Signed in as " + name);
   }
