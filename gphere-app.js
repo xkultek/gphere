@@ -284,6 +284,6 @@
   $("#publish-form")?.addEventListener("submit",submitArticle);
   $("#sign-out-button")?.addEventListener("click",signOut);
   $("#refresh-submissions")?.addEventListener("click",loadMyArticles);
-  window.addEventListener("load",()=>{ mountPublishCaptcha(); routeFromLocation(); });
-  if (document.readyState === "complete") { mountPublishCaptcha(); routeFromLocation(); }
+  window.addEventListener("load",()=>{ routeFromLocation(); });
+  if (document.readyState === "complete") routeFromLocation();
 })();
