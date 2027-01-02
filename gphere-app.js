@@ -54,6 +54,8 @@
       window.__gpCommunitySlug = null;
       window.__gpEditorialIndex = Number(index) || 0;
       originalRenderArticle(index);
+      const back = $("#page-article .article-back");
+      if (back) { back.dataset.page = "blogs"; back.textContent = "← Back to all blogs"; }
     };
   }
   function routeFromLocation() {
@@ -262,6 +264,8 @@
       $("#copy-article-link").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(location.origin+"/article/"+encodeURIComponent(a.slug));$("#copy-article-link").textContent="Link copied ✓";}catch{$("#copy-article-link").textContent=location.origin+"/article/"+a.slug;}});
       $("#native-share-article").addEventListener("click",async()=>{const share={title:a.title,text:a.description,url:location.origin+"/article/"+encodeURIComponent(a.slug)};if(navigator.share){try{await navigator.share(share)}catch{}}else{try{await navigator.clipboard.writeText(share.url);$("#native-share-article").textContent="Link copied ✓"}catch{}}});
       $("#related-article-grid").innerHTML = "";
+      const back = $("#page-article .article-back");
+      if (back) { back.dataset.page = "community"; back.textContent = "← Back to community articles"; }
       setPage("article",{noHistory:!!options.noHistory,url:"/article/"+encodeURIComponent(slug)});
     } catch(error) {
       $("#article-detail-content").innerHTML = '<div class="community-empty"><h2>Article not found</h2><p>This article may have been removed or is not publicly available.</p><button class="btn" type="button" data-page="community">Back to community articles</button></div>';
