@@ -1772,7 +1772,11 @@ document.getElementById("auth-username").addEventListener("input", () => {
 });
 document.addEventListener("click", event => {
   const authButton = event.target.closest("[data-auth-open]");
-  if (authButton) { openAuth(); return; }
+  if (authButton) {
+    if (typeof window.openGpherePublisher === "function") window.openGpherePublisher();
+    else openAuth();
+    return;
+  }
   const closeButton = event.target.closest("[data-auth-close]");
   if (closeButton) { closeAuth(); return; }
   const articleCard = event.target.closest("[data-article-index]");
