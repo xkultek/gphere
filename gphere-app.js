@@ -52,7 +52,12 @@
     const { data, error } = await db.auth.getSession();
     if (error) { console.error("Session check failed", error); window.openAuth?.(); return; }
     currentSession = data.session;
-    if (!currentSession) { window.openAuth?.(); return; }
+    if (!currentSession) {
+      pendingWriteIntent = true;
+      window.openAuth?.();
+      return;
+    }
+    pendingWriteIntent = false;
     await loadProfile();
     setPage("write");
   };
