@@ -757,6 +757,49 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
 @media(max-width:700px) { .founder-panel { grid-template-columns:1fr; padding:16px; } .founder-photo { height:340px; } }
 @media(pointer:coarse),(prefers-reduced-motion:reduce) { #cursor-glow { display:none; } button,a,.story-card,.blog-card,.feature,.info-card,.ad-box,.promo,.founder-panel { transition:none; } }
 
+
+/* MEMBER PUBLISHING */
+.header-account{display:flex;align-items:center;gap:10px;margin-left:auto}
+.header-account .btn{white-space:nowrap}
+.write-page{max-width:860px}
+.creator-summary{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:17px 20px;margin:26px 0;border:1px solid var(--line);border-radius:15px;background:#f0f0e9}
+.creator-summary strong,.creator-summary span{display:block}
+.creator-summary strong{font:600 17px "Playfair Display"}
+.creator-summary span{font-size:11px;color:var(--muted);margin-top:4px}
+.publish-form{padding:25px;border:1px solid var(--line);border-radius:18px;background:#fff}
+.publish-form-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:20px}
+.publish-form-heading h2,.my-submissions h2{font:600 25px "Playfair Display"}
+.publish-form-heading span{font-size:11px;color:var(--muted)}
+.publish-form label{display:block;margin-top:14px;font-size:12px;font-weight:700}
+.publish-form .field{margin:8px 0 12px;font:inherit;font-size:13px}
+.publish-body{min-height:300px;resize:vertical;line-height:1.7}
+.publish-turnstile{min-height:65px;margin:16px 0}
+.publish-submit{min-width:190px}
+.publish-message{min-height:20px;margin-top:12px;font-size:12px;color:var(--green);line-height:1.5}
+.my-submissions{margin-top:38px}
+.submission-list{display:grid;gap:12px;margin-top:15px}
+.submission-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.submission-row strong{display:block;font:600 16px "Playfair Display"}
+.submission-row small{display:block;margin-top:5px;color:var(--muted);font-size:11px}
+.status-pill{display:inline-flex;padding:6px 10px;border-radius:20px;background:#f1eee2;color:#806b27;font-size:10px;font-weight:700;text-transform:capitalize}
+.status-pill.published{background:#e6f1e8;color:#2d6b3c}.status-pill.rejected{background:#f7e8e6;color:#9b3e32}
+.community-articles-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:28px 0 55px}
+.member-article-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:15px;overflow:hidden;background:#fff;cursor:pointer;text-align:left;color:inherit}
+.member-article-card img{width:100%;height:205px;object-fit:cover;background:#eee}
+.member-article-card-copy{padding:17px;display:flex;flex-direction:column;flex:1}
+.member-article-card .member-category{font-size:9px;color:var(--green);font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.member-article-card h3{font:600 21px/1.3 "Playfair Display";margin:9px 0}
+.member-article-card p{font-size:12px;line-height:1.7;color:var(--muted)}
+.member-article-card small{margin-top:auto;padding-top:16px;color:var(--muted);font-size:10px}
+.member-article-card:hover{transform:translateY(-4px);box-shadow:0 12px 30px rgba(38,60,43,.10)}
+.article-share-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 24px}
+.article-share-row button{padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--green);font-size:11px;font-weight:700}
+.member-article-tags{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0 24px}
+.member-article-tags span{padding:6px 10px;border-radius:30px;background:#f0f0e9;color:#59614f;font-size:10px}
+.member-article-author{color:var(--muted);font-size:12px;margin:12px 0}
+@media(max-width:800px){.community-articles-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.community-articles-grid{grid-template-columns:1fr}.publish-form{padding:17px}.creator-summary{align-items:flex-start}.submission-row{align-items:flex-start;flex-direction:column}.publish-form-heading{align-items:flex-start;flex-direction:column}}
+
 </style>
 </head>
 
@@ -786,7 +829,7 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
       <button class="nav-link" data-page="ads">Contact for Ads</button>
     </nav>
 
-    <button class="btn" data-auth-open>Start publishing ↗</button>
+    <div class="header-account" id="header-account"><button class="btn" id="header-start-publishing" data-auth-open>Start publishing ↗</button></div>
 
   </div>
 </header>
@@ -1055,11 +1098,12 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
       <button class="btn" type="button" data-auth-open>Start publishing ↗</button>
     </div>
 
-    <div class="community-empty" id="community-articles-list">
-      <div class="community-empty-mark" aria-hidden="true">G</div>
-      <h2>Community stories are on their way.</h2>
-      <p>There are no member-published articles to display yet. Be among the first to share an idea, a lesson or a story with the GPhere community.</p>
-      <button class="btn" type="button" data-auth-open>Join the community ↗</button>
+    <div class="community-articles-grid" id="community-articles-list" aria-live="polite">
+      <div class="community-empty">
+        <div class="community-empty-mark" aria-hidden="true">G</div>
+        <h2>Loading community stories…</h2>
+        <p>Fetching the latest approved articles.</p>
+      </div>
     </div>
     <p class="community-note">GPhere editorial blogs remain available in the <button type="button" class="text-link" data-page="blogs">Blogs section</button>.</p>
   </div>
@@ -1085,6 +1129,40 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
     </div>
   </aside>
 
+</section>
+
+<!-- MEMBER PUBLISHING DASHBOARD -->
+<section class="page" id="page-write">
+  <div class="container content-page write-page">
+    <div class="eyebrow">Your creator workspace</div>
+    <h1>Publish your next idea.</h1>
+    <p class="page-intro">Share original, useful content with the GPhere community. Every submission is reviewed before it appears publicly.</p>
+    <div class="creator-summary" id="creator-summary">
+      <div><strong id="creator-name">Your account</strong><span id="creator-handle"></span></div>
+      <button class="btn-outline" id="sign-out-button" type="button">Sign out</button>
+    </div>
+    <form class="publish-form" id="publish-form">
+      <div class="publish-form-heading"><h2>New article</h2><span>Up to 50 articles per account</span></div>
+      <label for="publish-title">Article title</label>
+      <input class="field" id="publish-title" name="title" maxlength="120" minlength="5" required placeholder="Give your article a clear title">
+      <label for="publish-description">Short description</label>
+      <textarea class="field" id="publish-description" name="description" rows="3" minlength="20" maxlength="240" required placeholder="Summarise your article in 20–240 characters"></textarea>
+      <label for="publish-tags">Topics (comma separated, up to 5)</label>
+      <input class="field" id="publish-tags" name="tags" placeholder="Technology, Business, Creativity">
+      <label for="publish-cover">Cover image (JPG, PNG or WebP, max 5 MB)</label>
+      <input class="field" id="publish-cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" required>
+      <label for="publish-body">Your article</label>
+      <textarea class="field publish-body" id="publish-body" name="body" rows="16" minlength="100" maxlength="60000" required placeholder="Write your original article here. A minimum of 100 characters is required."></textarea>
+      <p class="form-note">You may include a maximum of two external links in an article. Gambling, spam, malware, unlawful content and copied material are not allowed.</p>
+      <div id="publish-turnstile" class="publish-turnstile" aria-label="Publishing security verification"></div>
+      <button class="btn publish-submit" id="publish-submit" type="submit">Submit for review ↗</button>
+      <p class="publish-message" id="publish-message" aria-live="polite"></p>
+    </form>
+    <section class="my-submissions">
+      <div class="publish-form-heading"><h2>Your submissions</h2><button class="btn-outline" id="refresh-submissions" type="button">Refresh</button></div>
+      <div id="my-articles-list"><p class="form-note">Sign in to view your submissions.</p></div>
+    </section>
+  </div>
 </section>
 
 <!-- INDIVIDUAL ARTICLE PAGE -->
@@ -1795,6 +1873,7 @@ document.getElementById("ad-form").addEventListener("submit", event => {
 })();
 </script>
 
+<script src="/gphere-app.js" defer></script>
 </body>
 </html>
 
