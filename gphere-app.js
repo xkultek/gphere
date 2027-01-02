@@ -236,6 +236,27 @@
       button.textContent = "Submit for review ↗";
     }
   }
+  let cachedCommunityArticles = null;
+  let activeMemberFilter = "All";
+  function memberCard(a) {
+    const category = (a.tags || [])[0] || "Community";
+    return '<button class="member-article-card" type="button" data-community-slug="'+esc(a.slug)+'"><img loading="lazy" src="'+esc(a.cover_url||"")+'" alt="'+esc(a.title)+' cover"><span class="member-article-card-copy"><span class="member-category">'+esc(category)+'</span><h3>'+esc(a.title)+'</h3><p>'+esc(a.description)+'</p><small>By '+esc(a.author?.full_name||a.author?.username||"GPhere member")+' · '+dateText(a.published_at)+'</small></span></button>';
+  }
+  function renderMemberGrids(articles) {
+    const home = $("#article-grid");
+    const blogs = $("#blog-grid");
+    const matches = articles.filter(a => activeMemberFilter === "All" || (a.tags||[]).some(t => String(t).toLowerCase() === activeMemberFilter.toLowerCase()));
+    if (home) {
+      home.innerHTML = articles.length ? articles.slice(0,12).map(memberCard).join("") :
+        '<div class="community-empty"><h2>New stories are coming.</h2><p>Member articles will appear here after they are approved.</p><button class="btn" type="button" data-auth-open>Be the first to publish ↗</button></div>';
+      const count = document.querySelector("#page-home .section-head .form-note");
+      if (count) count.textContent = articles.length + " published member articles";
+    }
+    if (blogs) {
+      blogs.innerHTML = matches.length ? matches.map(memberCard).join("") :
+        '<div class="community-empty"><h2>No articles in this topic yet.</h2><p>Try another topic or explore all community stories.</p></div>';
+    }
+  }
   async function loadCommunityArticles() {
     const host = $("#community-articles-list");
     if (!host) return;
@@ -243,11 +264,13 @@
     try {
       const result = await endpoint("public-articles",{});
       const articles = result.articles || [];
+      cachedCommunityArticles = articles;
+      renderMemberGrids(articles);
       if (!articles.length) {
         host.innerHTML = '<div class="community-empty"><div class="community-empty-mark">G</div><h2>Be among the first to publish.</h2><p>No member articles have been approved yet. Share an original idea and it can appear here after review.</p><button class="btn" type="button" data-auth-open>Join the community ↗</button></div>';
         return;
       }
-      host.innerHTML = articles.map(a => '<button class="member-article-card" type="button" data-community-slug="'+esc(a.slug)+'"><img loading="lazy" src="'+esc(a.cover_url||"")+'" alt="'+esc(a.title)+' cover"><span class="member-article-card-copy"><span class="member-category">'+esc((a.tags||[])[0]||"Community")+'</span><h3>'+esc(a.title)+'</h3><p>'+esc(a.description)+'</p><small>By '+esc(a.author?.full_name||a.author?.username||"GPhere member")+' · '+dateText(a.published_at)+'</small></span></button>').join("");
+      host.innerHTML = articles.map(memberCard).join("");
     } catch(error) {
       host.innerHTML = '<div class="community-empty"><h2>We could not load articles.</h2><p>'+esc(error.message)+' Please refresh the page in a moment.</p><button class="btn" type="button" id="retry-community">Try again</button></div>';
       $("#retry-community")?.addEventListener("click",loadCommunityArticles);
@@ -273,6 +296,16 @@
     }
   }
   document.addEventListener("click",event=>{
+    const filterButton = event.target.closest("#blog-filters .filter");
+    if (filterButton) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      document.querySelectorAll("#blog-filters .filter").forEach(b=>b.classList.toggle("active",b===filterButton));
+      activeMemberFilter = filterButton.dataset.filter || "All";
+      if (cachedCommunityArticles) renderMemberGrids(cachedCommunityArticles);
+      else loadCommunityArticles();
+      return;
+    }
     const member = event.target.closest("[data-community-slug]");
     if (member) { event.preventDefault(); renderCommunityArticle(member.dataset.communitySlug); return; }
     const open = event.target.closest("[data-open-member]");
@@ -288,6 +321,6 @@
   $("#publish-form")?.addEventListener("submit",submitArticle);
   $("#sign-out-button")?.addEventListener("click",signOut);
   $("#refresh-submissions")?.addEventListener("click",loadMyArticles);
-  window.addEventListener("load",()=>{ routeFromLocation(); });
-  if (document.readyState === "complete") routeFromLocation();
+  window.addEventListener("load",()=>{ routeFromLocation(); loadCommunityArticles(); });
+  if (document.readyState === "complete") { routeFromLocation(); loadCommunityArticles(); }
 })();
