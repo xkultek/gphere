@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "node --check gphere-app.js"
+    "build": "node --check app.js && node --check gphere-app.js && node scripts/check-site.js"
   }
 }
