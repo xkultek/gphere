@@ -1795,7 +1795,7 @@ authForm.addEventListener("submit", async event => {
       authMessage(authMode === "register" ? "Your account has been created successfully." : "You're signed in successfully.");
       setTimeout(closeAuth, 900);
     } else if (authMode === "register" && result.user) {
-      authMessage("Account created. Please check your email to confirm your address, then log in.");
+      authMessage("Your account is created. Log in with your username or email and password.");
       resetCaptcha();
     } else {
       throw new Error("No session was returned. Please try again.");
