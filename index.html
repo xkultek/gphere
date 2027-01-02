@@ -758,6 +758,38 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
 @media(pointer:coarse),(prefers-reduced-motion:reduce) { #cursor-glow { display:none; } button,a,.story-card,.blog-card,.feature,.info-card,.ad-box,.promo,.founder-panel { transition:none; } }
 
 
+
+/* MEMBER WORKSPACE AND ACCOUNT */
+.header-account .account-profile-button{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--green);padding:0}
+.header-account .account-profile-button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.workspace-overview{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:28px 0;padding:22px 24px;border:1px solid var(--line);border-radius:16px;background:#f0f0e9}
+.workspace-stat-label{display:block;color:var(--muted);font-size:11px}
+.workspace-overview strong{display:block;margin-top:5px;font:600 32px "Playfair Display"}
+.workspace-actions{display:flex;gap:10px;flex-wrap:wrap}
+.workspace-article-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:16px}
+.workspace-article-card{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#fff}
+.workspace-article-card img{display:block;width:100%;height:180px;object-fit:cover;background:#eee}
+.workspace-article-card-copy{padding:15px}
+.workspace-article-card h3{font:600 19px/1.3 "Playfair Display";margin:8px 0}
+.workspace-article-card p{color:var(--muted);font-size:12px;line-height:1.6}
+.workspace-article-card button{margin-top:14px}
+.profile-page{max-width:760px}
+.profile-card{margin-top:22px;padding:24px;border:1px solid var(--line);border-radius:17px;background:#fff}
+.profile-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.profile-card-heading h2{margin:0;font:600 23px "Playfair Display"}
+.profile-card-heading span{color:var(--muted);font-size:10px}
+.profile-card label{display:block;margin-top:13px;font-size:12px;font-weight:700}
+.profile-card .field{margin:7px 0 10px}
+.profile-avatar-row{display:flex;align-items:center;gap:18px;padding:8px 0 15px}
+.profile-avatar{width:82px;height:82px;flex:0 0 82px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#e9ede5;color:var(--green);font:600 30px "Playfair Display"}
+.profile-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-avatar-controls{min-width:0}
+.profile-avatar-controls .field{max-width:330px}
+.profile-message{min-height:18px;margin-top:10px;color:var(--green);font-size:12px;line-height:1.5}
+.profile-signout-row{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-top:22px;padding:20px 2px;border-top:1px solid var(--line)}
+.profile-signout-row strong{font-size:13px}
+@media(max-width:700px){.workspace-overview{align-items:flex-start;flex-direction:column}.workspace-article-grid{grid-template-columns:1fr}.profile-card{padding:18px}.profile-card-heading{align-items:flex-start;flex-direction:column}.profile-signout-row{align-items:flex-start;flex-direction:column}}
+
 /* MEMBER PUBLISHING */
 .header-account{display:flex;align-items:center;gap:10px;margin-left:auto}
 .header-account .btn{white-space:nowrap}
@@ -1162,6 +1194,62 @@ button:focus-visible,a:focus-visible { outline:2px solid #c47b39; outline-offset
       <div class="publish-form-heading"><h2>Your submissions</h2><button class="btn-outline" id="refresh-submissions" type="button">Refresh</button></div>
       <div id="my-articles-list"><p class="form-note">Sign in to view your submissions.</p></div>
     </section>
+  </div>
+</section>
+
+<section class="page" id="page-workspace">
+  <div class="container content-page workspace-page">
+    <div class="eyebrow">Your GPhere account</div>
+    <h1>My Workspace</h1>
+    <p class="page-intro">Your published stories, all in one place. Keep creating and sharing your ideas with the community.</p>
+    <div class="workspace-overview">
+      <div><span class="workspace-stat-label">Published stories</span><strong id="workspace-published-count">—</strong></div>
+      <div class="workspace-actions"><button class="btn" type="button" data-page="write">＋ Add a blog</button><button class="btn-outline" type="button" data-page="profile">Edit profile</button></div>
+    </div>
+    <section class="my-submissions">
+      <div class="publish-form-heading"><h2>Your published blogs</h2><button class="btn-outline" type="button" id="refresh-workspace">Refresh</button></div>
+      <div id="workspace-published-list" aria-live="polite"><p class="form-note">Loading your published blogs…</p></div>
+    </section>
+  </div>
+</section>
+
+<section class="page" id="page-profile">
+  <div class="container content-page profile-page">
+    <div class="eyebrow">Account settings</div>
+    <h1>Personal information</h1>
+    <p class="page-intro">Manage your public profile and the details you use to sign in to GPhere.</p>
+    <form class="profile-card" id="profile-form">
+      <div class="profile-card-heading"><h2>Your profile</h2><span>Visible information</span></div>
+      <div class="profile-avatar-row">
+        <div class="profile-avatar" id="profile-avatar-preview" aria-label="Profile photo preview"><span id="profile-avatar-initials">G</span></div>
+        <div class="profile-avatar-controls"><label for="profile-avatar-file">Profile photo</label><input class="field" id="profile-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-note">JPG, PNG or WebP · maximum 2 MB</p></div>
+      </div>
+      <label for="profile-full-name">Full name</label>
+      <input class="field" id="profile-full-name" name="full_name" minlength="2" maxlength="100" required>
+      <label for="profile-username">Username</label>
+      <input class="field" id="profile-username" name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required>
+      <p class="form-note">3–24 letters, numbers or underscores. Usernames must be unique.</p>
+      <button class="btn" id="profile-save" type="submit">Save profile changes ↗</button>
+      <p class="profile-message" id="profile-message" aria-live="polite"></p>
+    </form>
+    <form class="profile-card" id="profile-email-form">
+      <div class="profile-card-heading"><h2>Email address</h2><span>Sign-in email</span></div>
+      <label for="profile-email">Email address</label>
+      <input class="field" id="profile-email" type="email" autocomplete="email" required>
+      <p class="form-note">Supabase may send a confirmation link before your new email becomes active.</p>
+      <button class="btn-outline" type="submit">Update email address</button>
+      <p class="profile-message" id="profile-email-message" aria-live="polite"></p>
+    </form>
+    <form class="profile-card" id="profile-password-form">
+      <div class="profile-card-heading"><h2>Password & security</h2><span>Private information</span></div>
+      <label for="profile-new-password">New password</label>
+      <input class="field" id="profile-new-password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required>
+      <label for="profile-confirm-password">Confirm new password</label>
+      <input class="field" id="profile-confirm-password" type="password" minlength="8" autocomplete="new-password" placeholder="Enter the new password again" required>
+      <button class="btn-outline" type="submit">Change password</button>
+      <p class="profile-message" id="profile-password-message" aria-live="polite"></p>
+    </form>
+    <div class="profile-signout-row"><div><strong>Want to leave GPhere?</strong><p class="form-note">You can sign out of this account on this device.</p></div><button class="btn-outline" id="profile-sign-out" type="button">Sign out</button></div>
   </div>
 </section>
 
