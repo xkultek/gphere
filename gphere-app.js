@@ -310,14 +310,16 @@
   async function savePassword(event) {
     event.preventDefault();
     if (!currentSession) return;
+    const currentPassword=$("#profile-current-password").value;
     const password=$("#profile-new-password").value;
     const confirm=$("#profile-confirm-password").value;
+    if (!currentPassword) return profileMessage("#profile-password-message","Enter your current password.",true);
     if (password.length<8) return profileMessage("#profile-password-message","Password must contain at least 8 characters.",true);
     if (password!==confirm) return profileMessage("#profile-password-message","Your passwords do not match.",true);
     const button=$("#profile-password-form button[type=submit]");
     button.disabled=true;
     try {
-      const {error}=await db.auth.updateUser({password});
+      const {error}=await db.auth.updateUser({password,current_password:currentPassword});
       if (error) throw error;
       $("#profile-password-form").reset();
       profileMessage("#profile-password-message","Your password has been changed successfully.");
