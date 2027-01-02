@@ -53,7 +53,7 @@
   window.showPage = setPage;
   window.openGpherePublisher = async function() {
     const { data, error } = await db.auth.getSession();
-    if (error) { console.error("Session check failed", error); window.openAuth?.(); return; }
+    if (error) { console.error("Session check failed", error); pendingProtectedPage = "write"; window.openAuth?.(); return; }
     currentSession = data.session;
     if (!currentSession) {
       pendingProtectedPage = "write";
@@ -74,8 +74,10 @@
       if (back) { back.dataset.page = "blogs"; back.textContent = "← Back to all blogs"; }
     };
   }
-  function routeFromLocation() {
-    const path = decodeURIComponent(location.pathname).replace(/\/+$/,"") || "/";
+  async function routeFromLocation() {
+    let path = "/";
+    try { path = decodeURIComponent(location.pathname).replace(/\/+$/,"") || "/"; }
+    catch { path = location.pathname.replace(/\/+$/,"") || "/"; }
     if (path.startsWith("/article/")) {
       const slug = path.slice("/article/".length);
       if (slug) { renderCommunityArticle(slug, { noHistory:true }); return; }
@@ -89,6 +91,13 @@
       return;
     }
     const page = ({"/":"home","/blogs":"blogs","/community":"community","/about":"about","/terms":"terms","/ads":"ads","/write":"write","/workspace":"workspace","/profile":"profile"})[path] || "home";
+    if (["write","workspace","profile"].includes(page)) {
+      const {data,error} = await db.auth.getSession();
+      if (!error) {
+        currentSession = data.session;
+        await loadProfile();
+      }
+    }
     setPage(page,{noHistory:true});
   }
   window.addEventListener("popstate", routeFromLocation);
