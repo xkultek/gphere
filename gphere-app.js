@@ -11,7 +11,7 @@
   let publishWidget = null;
   let publishCaptchaToken = "";
   let publishBusy = false;
-  let pendingWriteIntent = false;
+  let pendingProtectedPage = null;
   const $ = (selector) => document.querySelector(selector);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
   const dateText = (value) => value ? new Date(value).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}) : "";
@@ -24,16 +24,17 @@
     return data;
   }
   function routeFor(page) {
-    const map = { home:"/", blogs:"/blogs", community:"/community", about:"/about", terms:"/terms", ads:"/ads", write:"/write" };
+    const map = { home:"/", blogs:"/blogs", community:"/community", about:"/about", terms:"/terms", ads:"/ads", write:"/write", workspace:"/workspace", profile:"/profile" };
     if (page === "article") return window.__gpCommunitySlug ? "/article/" + encodeURIComponent(window.__gpCommunitySlug) : "/?editorial=" + (window.__gpEditorialIndex ?? 0);
     return map[page] || "/";
   }
   function setPage(page, options = {}) {
-    if (page === "write" && !currentSession) {
-      pendingWriteIntent = true;
+    if (["write","workspace","profile"].includes(page) && !currentSession) {
+      pendingProtectedPage = page;
       if (typeof window.openAuth === "function") window.openAuth();
       return;
     }
+    if (["write","workspace","profile"].includes(page)) pendingProtectedPage = null;
     document.querySelectorAll(".page").forEach(node => node.classList.toggle("active", node.id === "page-" + page));
     document.querySelectorAll(".nav-link").forEach(node => node.classList.toggle("active", node.dataset.page === page));
     if (!options.noHistory) {
@@ -43,9 +44,11 @@
     window.scrollTo({top:0,behavior:"smooth"});
     if (page === "community") loadCommunityArticles();
     if (page === "write") {
-      refreshWorkspace();
+      refreshEditorWorkspace();
       mountPublishCaptcha();
     }
+    if (page === "workspace") loadWorkspaceArticles();
+    if (page === "profile") loadProfilePage();
   }
   window.showPage = setPage;
   window.openGpherePublisher = async function() {
@@ -53,11 +56,11 @@
     if (error) { console.error("Session check failed", error); window.openAuth?.(); return; }
     currentSession = data.session;
     if (!currentSession) {
-      pendingWriteIntent = true;
+      pendingProtectedPage = "write";
       window.openAuth?.();
       return;
     }
-    pendingWriteIntent = false;
+    pendingProtectedPage = null;
     await loadProfile();
     setPage("write");
   };
@@ -85,7 +88,7 @@
       window.__gpRouting = false;
       return;
     }
-    const page = ({"/":"home","/blogs":"blogs","/community":"community","/about":"about","/terms":"terms","/ads":"ads","/write":"write"})[path] || "home";
+    const page = ({"/":"home","/blogs":"blogs","/community":"community","/about":"about","/terms":"terms","/ads":"ads","/write":"write","/workspace":"workspace","/profile":"profile"})[path] || "home";
     setPage(page,{noHistory:true});
   }
   window.addEventListener("popstate", routeFromLocation);
@@ -104,16 +107,17 @@
   }
   async function loadProfile() {
     if (!currentSession) { currentProfile = null; updateHeader(); return; }
-    const { data, error } = await db.from("profiles").select("id,full_name,username,role,is_banned").eq("id",currentSession.user.id).maybeSingle();
+    const { data, error } = await db.from("profiles").select("id,full_name,username,avatar_url,role,is_banned").eq("id",currentSession.user.id).maybeSingle();
     if (error) console.error("Profile load failed",error);
     currentProfile = data || null;
     updateHeader();
   }
   async function signOut() {
     const { error } = await db.auth.signOut();
-    if (error) alert(error.message);
+    if (error) { alert(error.message); return; }
     currentSession = null;
     currentProfile = null;
+    pendingProtectedPage = null;
     updateHeader();
     setPage("home");
   }
@@ -121,17 +125,18 @@
     currentSession = session;
     queueMicrotask(async () => {
       await loadProfile();
-      if (session && pendingWriteIntent) {
-        pendingWriteIntent = false;
-        setPage("write");
+      if (session && pendingProtectedPage) {
+        const destination = pendingProtectedPage;
+        pendingProtectedPage = null;
+        setPage(destination);
       }
-      if (session && document.querySelector("#page-write.active")) refreshWorkspace();
+      if (session && document.querySelector("#page-write.active")) refreshEditorWorkspace();
     });
   });
   db.auth.getSession().then(async ({data}) => {
     currentSession = data.session;
     await loadProfile();
-    if (currentSession && pendingWriteIntent) { pendingWriteIntent=false; setPage("write"); }
+    if (currentSession && pendingProtectedPage) { const destination=pendingProtectedPage; pendingProtectedPage=null; setPage(destination); }
   });
 
   function statusText(message, isError = false) {
@@ -158,7 +163,7 @@
     publishCaptchaToken = "";
     if (window.turnstile && publishWidget !== null) window.turnstile.reset(publishWidget);
   }
-  async function refreshWorkspace() {
+  async function refreshEditorWorkspace() {
     if (!currentSession) return;
     const name = currentProfile?.full_name || "GPhere creator";
     $("#creator-name").textContent = name;
@@ -184,6 +189,134 @@
       $("#moderation-panel")?.remove();
     }
   }
+
+  async function loadWorkspaceArticles() {
+    const host = $("#workspace-published-list");
+    if (!host || !currentSession) return;
+    host.innerHTML = '<p class="form-note">Loading your published blogs…</p>';
+    $("#workspace-published-count").textContent = "…";
+    const {data,error} = await db.from("articles")
+      .select("id,title,slug,description,tags,cover_image_path,published_at")
+      .eq("author_id",currentSession.user.id).eq("status","published")
+      .order("published_at",{ascending:false}).limit(50);
+    if (error) {
+      host.innerHTML = '<div class="community-empty"><h2>We could not load your blogs.</h2><p>Please check your connection and try again.</p><button class="btn-outline" id="retry-workspace" type="button">Try again</button></div>';
+      $("#workspace-published-count").textContent = "—";
+      $("#retry-workspace")?.addEventListener("click",loadWorkspaceArticles);
+      console.error("Workspace articles failed",error);
+      return;
+    }
+    const articles = data || [];
+    $("#workspace-published-count").textContent = String(articles.length);
+    if (!articles.length) {
+      host.innerHTML = '<div class="community-empty"><div class="community-empty-mark">G</div><h2>Your publishing journey starts here.</h2><p>You have not published any blogs yet. Write your first story and submit it for review.</p><button class="btn" type="button" data-page="write">Add your first blog ↗</button></div>';
+      return;
+    }
+    host.innerHTML = '<div class="workspace-article-grid">' + articles.map(article => {
+      const cover = db.storage.from("article-covers").getPublicUrl(article.cover_image_path).data.publicUrl;
+      return '<article class="workspace-article-card"><img loading="lazy" src="'+esc(cover)+'" alt="'+esc(article.title)+' cover"><div class="workspace-article-card-copy"><span class="member-category">Published · '+dateText(article.published_at)+'</span><h3>'+esc(article.title)+'</h3><p>'+esc(article.description)+'</p><button class="btn-outline" type="button" data-open-member="'+esc(article.slug)+'">View published blog ↗</button></div></article>';
+    }).join("") + '</div>';
+  }
+
+  function profileMessage(id,message,isError=false) {
+    const node=$(id);
+    if (!node) return;
+    node.textContent=message;
+    node.style.color=isError?"#a63e32":"var(--green)";
+  }
+  function showProfileAvatar(url) {
+    const host=$("#profile-avatar-preview");
+    if (!host) return;
+    if (url) host.innerHTML='<img src="'+esc(url)+'" alt="Your profile photo">';
+    else host.innerHTML='<span id="profile-avatar-initials">'+esc((currentProfile?.full_name||"G").trim().charAt(0).toUpperCase())+'</span>';
+  }
+  function loadProfilePage() {
+    if (!currentSession) return;
+    $("#profile-full-name").value=currentProfile?.full_name||"";
+    $("#profile-username").value=currentProfile?.username||"";
+    $("#profile-email").value=currentSession.user.email||"";
+    $("#profile-avatar-file").value="";
+    const path=currentProfile?.avatar_url;
+    const url=path?db.storage.from("profile-avatars").getPublicUrl(path).data.publicUrl:null;
+    showProfileAvatar(url);
+    profileMessage("#profile-message","");
+    profileMessage("#profile-email-message","");
+    profileMessage("#profile-password-message","");
+  }
+  async function saveProfile(event) {
+    event.preventDefault();
+    if (!currentSession) return;
+    const fullName=$("#profile-full-name").value.trim();
+    const username=$("#profile-username").value.trim();
+    const file=$("#profile-avatar-file").files?.[0];
+    if (fullName.length<2||fullName.length>100) return profileMessage("#profile-message","Name must be 2–100 characters.",true);
+    if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return profileMessage("#profile-message","Username must contain 3–24 letters, numbers or underscores.",true);
+    let avatarPath=null;
+    let oldAvatar=currentProfile?.avatar_url||null;
+    try {
+      $("#profile-save").disabled=true;
+      $("#profile-save").textContent="Saving…";
+      if (file) {
+        const extensions={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+        if (!extensions[file.type]||file.size>2*1024*1024) throw new Error("Choose a JPG, PNG or WebP image no larger than 2 MB.");
+        avatarPath=currentSession.user.id+"/"+crypto.randomUUID()+"."+extensions[file.type];
+        const {error:uploadError}=await db.storage.from("profile-avatars").upload(avatarPath,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+        if (uploadError) throw uploadError;
+      }
+      const payload={fullName,username};
+      if (avatarPath) payload.avatarPath=avatarPath;
+      const result=await endpoint("update-profile",payload,currentSession.access_token);
+      currentProfile={...currentProfile,...result.profile};
+      updateHeader();
+      if (oldAvatar&&avatarPath&&oldAvatar!==avatarPath) await db.storage.from("profile-avatars").remove([oldAvatar]).catch(()=>{});
+      $("#profile-avatar-file").value="";
+      const publicUrl=currentProfile.avatar_url?db.storage.from("profile-avatars").getPublicUrl(currentProfile.avatar_url).data.publicUrl:null;
+      showProfileAvatar(publicUrl);
+      profileMessage("#profile-message","Your profile has been updated successfully.");
+    } catch(error) {
+      if (avatarPath) await db.storage.from("profile-avatars").remove([avatarPath]).catch(()=>{});
+      profileMessage("#profile-message",error.message||"Your profile could not be saved. Please try again.",true);
+    } finally {
+      $("#profile-save").disabled=false;
+      $("#profile-save").textContent="Save profile changes ↗";
+    }
+  }
+  async function saveEmail(event) {
+    event.preventDefault();
+    if (!currentSession) return;
+    const email=$("#profile-email").value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return profileMessage("#profile-email-message","Enter a valid email address.",true);
+    if (email===String(currentSession.user.email||"").toLowerCase()) return profileMessage("#profile-email-message","This is already your current email address.");
+    const button=$("#profile-email-form button[type=submit]");
+    button.disabled=true;
+    try {
+      const {data,error}=await db.auth.updateUser({email});
+      if (error) throw error;
+      if (data?.user?.email) currentSession.user.email=data.user.email;
+      profileMessage("#profile-email-message","A confirmation link has been requested. Your sign-in email changes after confirmation.");
+    } catch(error) {
+      profileMessage("#profile-email-message",error.message||"Email could not be updated.",true);
+    } finally { button.disabled=false; }
+  }
+  async function savePassword(event) {
+    event.preventDefault();
+    if (!currentSession) return;
+    const password=$("#profile-new-password").value;
+    const confirm=$("#profile-confirm-password").value;
+    if (password.length<8) return profileMessage("#profile-password-message","Password must contain at least 8 characters.",true);
+    if (password!==confirm) return profileMessage("#profile-password-message","Your passwords do not match.",true);
+    const button=$("#profile-password-form button[type=submit]");
+    button.disabled=true;
+    try {
+      const {error}=await db.auth.updateUser({password});
+      if (error) throw error;
+      $("#profile-password-form").reset();
+      profileMessage("#profile-password-message","Your password has been changed successfully.");
+    } catch(error) {
+      profileMessage("#profile-password-message",error.message||"Password could not be changed.",true);
+    } finally { button.disabled=false; }
+  }
+
   async function loadMyArticles() {
     const host = $("#my-articles-list");
     if (!host || !currentSession) return;
@@ -333,6 +466,21 @@
     }
   });
   $("#publish-form")?.addEventListener("submit",submitArticle);
+  $("#profile-form")?.addEventListener("submit",saveProfile);
+  $("#profile-email-form")?.addEventListener("submit",saveEmail);
+  $("#profile-password-form")?.addEventListener("submit",savePassword);
+  $("#profile-sign-out")?.addEventListener("click",signOut);
+  $("#refresh-workspace")?.addEventListener("click",loadWorkspaceArticles);
+  $("#profile-avatar-file")?.addEventListener("change",event=>{
+    const file=event.target.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024) {
+      profileMessage("#profile-message","Choose a JPG, PNG or WebP image no larger than 2 MB.",true);
+      event.target.value="";
+      return;
+    }
+    showProfileAvatar(URL.createObjectURL(file));
+  });
   $("#sign-out-button")?.addEventListener("click",signOut);
   $("#refresh-submissions")?.addEventListener("click",loadMyArticles);
   renderMemberGrids([]);
