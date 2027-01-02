@@ -48,6 +48,14 @@
     }
   }
   window.showPage = setPage;
+  window.openGpherePublisher = async function() {
+    const { data, error } = await db.auth.getSession();
+    if (error) { console.error("Session check failed", error); window.openAuth?.(); return; }
+    currentSession = data.session;
+    if (!currentSession) { window.openAuth?.(); return; }
+    await loadProfile();
+    setPage("write");
+  };
   const originalRenderArticle = window.renderArticle;
   if (typeof originalRenderArticle === "function") {
     window.renderArticle = function(index) {
