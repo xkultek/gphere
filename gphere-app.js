@@ -1,0 +1,289 @@
+(() => {
+  "use strict";
+  const SUPABASE_URL = "https://amlhteyomifpshdlides.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_nRSqB8FtMG7N8pFWt45vMw_ApZpZUJE";
+  const API = SUPABASE_URL + "/functions/v1/";
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  let currentSession = null;
+  let currentProfile = null;
+  let publishWidget = null;
+  let publishCaptchaToken = "";
+  let publishBusy = false;
+  let pendingWriteIntent = false;
+  const $ = (selector) => document.querySelector(selector);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const dateText = (value) => value ? new Date(value).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}) : "";
+  async function endpoint(name, body, token) {
+    const headers = { "Content-Type":"application/json", "apikey":SUPABASE_KEY };
+    if (token) headers.Authorization = "Bearer " + token;
+    const response = await fetch(API + name, { method:"POST", headers, body:JSON.stringify(body || {}) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok === false) throw new Error(data.error || "The request could not be completed.");
+    return data;
+  }
+  function routeFor(page) {
+    const map = { home:"/", blogs:"/blogs", community:"/community", about:"/about", terms:"/terms", ads:"/ads", write:"/write" };
+    if (page === "article") return window.__gpCommunitySlug ? "/article/" + encodeURIComponent(window.__gpCommunitySlug) : "/?editorial=" + (window.__gpEditorialIndex ?? 0);
+    return map[page] || "/";
+  }
+  function setPage(page, options = {}) {
+    if (page === "write" && !currentSession) {
+      pendingWriteIntent = true;
+      if (typeof window.openAuth === "function") window.openAuth();
+      return;
+    }
+    document.querySelectorAll(".page").forEach(node => node.classList.toggle("active", node.id === "page-" + page));
+    document.querySelectorAll(".nav-link").forEach(node => node.classList.toggle("active", node.dataset.page === page));
+    if (!options.noHistory) {
+      const url = options.url || routeFor(page);
+      history.pushState({ page, slug:window.__gpCommunitySlug || null }, "", url);
+    }
+    window.scrollTo({top:0,behavior:"smooth"});
+    if (page === "community") loadCommunityArticles();
+    if (page === "write") {
+      refreshWorkspace();
+      mountPublishCaptcha();
+    }
+  }
+  window.showPage = setPage;
+  const originalRenderArticle = window.renderArticle;
+  if (typeof originalRenderArticle === "function") {
+    window.renderArticle = function(index) {
+      window.__gpCommunitySlug = null;
+      window.__gpEditorialIndex = Number(index) || 0;
+      originalRenderArticle(index);
+    };
+  }
+  function routeFromLocation() {
+    const path = decodeURIComponent(location.pathname).replace(/\/+$/,"") || "/";
+    if (path.startsWith("/article/")) {
+      const slug = path.slice("/article/".length);
+      if (slug) { renderCommunityArticle(slug, { noHistory:true }); return; }
+    }
+    const editorial = new URLSearchParams(location.search).get("editorial");
+    if (editorial !== null && /^\d+$/.test(editorial) && originalRenderArticle) {
+      window.__gpRouting = true;
+      window.__gpEditorialIndex = Number(editorial);
+      originalRenderArticle(Number(editorial));
+      window.__gpRouting = false;
+      return;
+    }
+    const page = ({"/":"home","/blogs":"blogs","/community":"community","/about":"about","/terms":"terms","/ads":"ads","/write":"write"})[path] || "home";
+    setPage(page,{noHistory:true});
+  }
+  window.addEventListener("popstate", routeFromLocation);
+
+  function updateHeader() {
+    const root = $("#header-account");
+    if (!root) return;
+    if (!currentSession) {
+      root.innerHTML = '<button class="btn" id="header-start-publishing" data-auth-open>Start publishing ↗</button>';
+      return;
+    }
+    const name = currentProfile?.full_name || currentProfile?.username || currentSession.user.email || "My account";
+    root.innerHTML = '<button class="btn-outline" type="button" data-page="write">My workspace</button><button class="btn" type="button" id="header-sign-out">Sign out</button>';
+    $("#header-sign-out")?.addEventListener("click", signOut);
+    const title = $("#header-account");
+    title.setAttribute("aria-label", "Signed in as " + name);
+  }
+  async function loadProfile() {
+    if (!currentSession) { currentProfile = null; updateHeader(); return; }
+    const { data, error } = await db.from("profiles").select("id,full_name,username,role,is_banned").eq("id",currentSession.user.id).maybeSingle();
+    if (error) console.error("Profile load failed",error);
+    currentProfile = data || null;
+    updateHeader();
+  }
+  async function signOut() {
+    const { error } = await db.auth.signOut();
+    if (error) alert(error.message);
+    currentSession = null;
+    currentProfile = null;
+    updateHeader();
+    setPage("home");
+  }
+  db.auth.onAuthStateChange((_event, session) => {
+    currentSession = session;
+    queueMicrotask(async () => {
+      await loadProfile();
+      if (session && pendingWriteIntent) {
+        pendingWriteIntent = false;
+        setPage("write");
+      }
+      if (session && document.querySelector("#page-write.active")) refreshWorkspace();
+    });
+  });
+  db.auth.getSession().then(async ({data}) => {
+    currentSession = data.session;
+    await loadProfile();
+    if (currentSession && pendingWriteIntent) { pendingWriteIntent=false; setPage("write"); }
+  });
+
+  function statusText(message, isError = false) {
+    const node = $("#publish-message");
+    if (!node) return;
+    node.textContent = message;
+    node.style.color = isError ? "#a63e32" : "var(--green)";
+  }
+  function mountPublishCaptcha() {
+    if (!$("#publish-turnstile") || !window.turnstile) return;
+    if (publishWidget !== null) {
+      try { window.turnstile.reset(publishWidget); } catch {}
+      return;
+    }
+    publishWidget = window.turnstile.render("#publish-turnstile", {
+      sitekey:"0x4AAAAAAHMiHSZf2Hcskbta",
+      theme:"light",
+      callback:(token) => { publishCaptchaToken = token; },
+      "expired-callback":() => { publishCaptchaToken = ""; },
+      "error-callback":() => { publishCaptchaToken = ""; statusText("Security verification failed to load. Refresh and try again.",true); }
+    });
+  }
+  function resetPublishCaptcha() {
+    publishCaptchaToken = "";
+    if (window.turnstile && publishWidget !== null) window.turnstile.reset(publishWidget);
+  }
+  async function refreshWorkspace() {
+    if (!currentSession) return;
+    const name = currentProfile?.full_name || "GPhere creator";
+    $("#creator-name").textContent = name;
+    $("#creator-handle").textContent = currentProfile?.username ? "@" + currentProfile.username : currentSession.user.email;
+    if (currentProfile?.is_banned) {
+      statusText("This account is currently restricted from publishing.",true);
+      $("#publish-submit").disabled = true;
+    } else {
+      $("#publish-submit").disabled = false;
+    }
+    await loadMyArticles();
+    if (currentProfile && ["admin","moderator"].includes(currentProfile.role)) {
+      if (!$("#moderation-panel")) {
+        const panel = document.createElement("section");
+        panel.className = "my-submissions";
+        panel.id = "moderation-panel";
+        panel.innerHTML = '<div class="publish-form-heading"><h2>Review queue</h2><button class="btn-outline" id="refresh-moderation" type="button">Refresh queue</button></div><div id="moderation-list"><p class="form-note">Loading pending articles…</p></div>';
+        $("#page-write .write-page").append(panel);
+        $("#refresh-moderation").addEventListener("click",loadModerationQueue);
+      }
+      await loadModerationQueue();
+    } else {
+      $("#moderation-panel")?.remove();
+    }
+  }
+  async function loadMyArticles() {
+    const host = $("#my-articles-list");
+    if (!host || !currentSession) return;
+    host.innerHTML = '<p class="form-note">Loading your submissions…</p>';
+    const {data,error} = await db.from("articles").select("id,title,slug,status,created_at,published_at").eq("author_id",currentSession.user.id).order("created_at",{ascending:false}).limit(50);
+    if (error) { host.innerHTML = '<p class="form-note">Could not load your submissions. Please refresh.</p>'; console.error(error); return; }
+    if (!data?.length) { host.innerHTML = '<p class="form-note">You have not submitted an article yet. Your first story can start above.</p>'; return; }
+    host.innerHTML = '<div class="submission-list">' + data.map(a => '<div class="submission-row"><div><strong>'+esc(a.title)+'</strong><small>Submitted '+dateText(a.created_at)+'</small></div><div><span class="status-pill '+esc(a.status)+'">'+esc(a.status)+'</span> '+(a.status==="published" ? '<button class="btn-outline" type="button" data-open-member="'+esc(a.slug)+'">View article ↗</button>' : '')+'</div></div>').join("") + '</div>';
+  }
+  async function loadModerationQueue() {
+    const host = $("#moderation-list");
+    if (!host || !currentSession) return;
+    host.innerHTML = '<p class="form-note">Loading pending submissions…</p>';
+    try {
+      const data = await endpoint("moderate-article",{action:"list"},currentSession.access_token);
+      if (!data.articles?.length) { host.innerHTML = '<p class="form-note">No articles are waiting for review.</p>'; return; }
+      host.innerHTML = '<div class="submission-list">' + data.articles.map(a => '<div class="submission-row"><div><strong>'+esc(a.title)+'</strong><small>By '+esc(a.author_name||"GPhere member")+' · @'+esc(a.author_username||"member")+'</small><small>'+esc(a.description)+'</small></div><div><button class="btn-outline" type="button" data-moderate="'+esc(a.id)+'" data-status="published">Approve</button> <button class="btn-outline" type="button" data-moderate="'+esc(a.id)+'" data-status="rejected">Reject</button></div></div>').join("") + '</div>';
+    } catch(error) { host.innerHTML = '<p class="form-note">Could not load the review queue: '+esc(error.message)+'</p>'; }
+  }
+  async function submitArticle(event) {
+    event.preventDefault();
+    if (publishBusy) return;
+    if (!currentSession) { window.openAuth?.(); return; }
+    if (currentProfile?.is_banned) { statusText("This account is restricted from publishing.",true); return; }
+    const title = $("#publish-title").value.trim();
+    const description = $("#publish-description").value.trim();
+    const body = $("#publish-body").value.trim();
+    const file = $("#publish-cover").files?.[0];
+    const tags = $("#publish-tags").value.split(",").map(s=>s.trim()).filter(Boolean).slice(0,5);
+    if (title.length < 5 || title.length > 120) return statusText("Title must be 5–120 characters.",true);
+    if (description.length < 20 || description.length > 240) return statusText("Description must be 20–240 characters.",true);
+    if (body.length < 100 || body.length > 60000) return statusText("Article body must be 100–60,000 characters.",true);
+    if (!file) return statusText("Choose a cover image before submitting.",true);
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5*1024*1024) return statusText("Cover image must be JPG, PNG or WebP and no larger than 5 MB.",true);
+    if (!publishCaptchaToken) return statusText("Complete the publishing security check first.",true);
+    const externalLinks = (body.match(/https?:\/\/[^\s"'<>)}\]]+/gi)||[]).filter(url => { try { return !["gphere.netlify.app","gphere.com","www.gphere.com"].includes(new URL(url).hostname.toLowerCase()); } catch { return true; } });
+    if (externalLinks.length > 2) return statusText("Your article contains more than two external links.",true);
+    publishBusy = true;
+    const button = $("#publish-submit");
+    button.disabled = true;
+    button.textContent = "Submitting…";
+    let uploadedPath = null;
+    try {
+      const extension = ({ "image/jpeg":"jpg","image/png":"png","image/webp":"webp" })[file.type];
+      uploadedPath = currentSession.user.id + "/" + crypto.randomUUID() + "." + extension;
+      const {error:uploadError} = await db.storage.from("article-covers").upload(uploadedPath,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+      if (uploadError) throw uploadError;
+      const result = await endpoint("publish-article",{
+        title,description,body,tags,coverImagePath:uploadedPath,captchaToken:publishCaptchaToken
+      },currentSession.access_token);
+      statusText("Your article has been submitted for review. It will appear publicly after approval.");
+      $("#publish-form").reset();
+      resetPublishCaptcha();
+      await loadMyArticles();
+    } catch(error) {
+      if (uploadedPath) await db.storage.from("article-covers").remove([uploadedPath]).catch(()=>{});
+      statusText(error.message || "Your article could not be submitted. Please try again.",true);
+      resetPublishCaptcha();
+    } finally {
+      publishBusy = false;
+      button.disabled = !!currentProfile?.is_banned;
+      button.textContent = "Submit for review ↗";
+    }
+  }
+  async function loadCommunityArticles() {
+    const host = $("#community-articles-list");
+    if (!host) return;
+    host.innerHTML = '<div class="community-empty"><div class="community-empty-mark">G</div><h2>Loading community stories…</h2><p>Fetching approved articles.</p></div>';
+    try {
+      const result = await endpoint("public-articles",{});
+      const articles = result.articles || [];
+      if (!articles.length) {
+        host.innerHTML = '<div class="community-empty"><div class="community-empty-mark">G</div><h2>Be among the first to publish.</h2><p>No member articles have been approved yet. Share an original idea and it can appear here after review.</p><button class="btn" type="button" data-auth-open>Join the community ↗</button></div>';
+        return;
+      }
+      host.innerHTML = articles.map(a => '<button class="member-article-card" type="button" data-community-slug="'+esc(a.slug)+'"><img loading="lazy" src="'+esc(a.cover_url||"")+'" alt="'+esc(a.title)+' cover"><span class="member-article-card-copy"><span class="member-category">'+esc((a.tags||[])[0]||"Community")+'</span><h3>'+esc(a.title)+'</h3><p>'+esc(a.description)+'</p><small>By '+esc(a.author?.full_name||a.author?.username||"GPhere member")+' · '+dateText(a.published_at)+'</small></span></button>').join("");
+    } catch(error) {
+      host.innerHTML = '<div class="community-empty"><h2>We could not load articles.</h2><p>'+esc(error.message)+' Please refresh the page in a moment.</p><button class="btn" type="button" id="retry-community">Try again</button></div>';
+      $("#retry-community")?.addEventListener("click",loadCommunityArticles);
+    }
+  }
+  async function renderCommunityArticle(slug, options = {}) {
+    window.__gpCommunitySlug = slug;
+    try {
+      const result = await endpoint("public-articles",{slug});
+      const a = result.article;
+      const host = $("#article-detail-content");
+      const paragraphs = String(a.body||"").split(/\n{2,}/).map(p=>p.trim()).filter(Boolean);
+      host.innerHTML = '<img class="article-detail-cover" src="'+esc(a.cover_url||"")+'" alt="'+esc(a.title)+' cover"><div class="article-detail-category">'+esc((a.tags||[])[0]||"Community")+'</div><h1 class="article-detail-title">'+esc(a.title)+'</h1><div class="article-detail-meta">By '+esc(a.author?.full_name||a.author?.username||"GPhere member")+' · '+dateText(a.published_at)+'</div><div class="article-share-row"><button type="button" id="copy-article-link">Copy article link ↗</button><button type="button" id="native-share-article">Share article ↗</button></div><div class="member-article-tags">'+(a.tags||[]).map(t=>'<span>'+esc(t)+'</span>').join("")+'</div><div class="article-detail-body">'+paragraphs.map(p=>'<p>'+esc(p).replace(/\n/g,"<br>")+'</p>').join("")+'</div>';
+      $("#copy-article-link").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(location.origin+"/article/"+encodeURIComponent(a.slug));$("#copy-article-link").textContent="Link copied ✓";}catch{$("#copy-article-link").textContent=location.origin+"/article/"+a.slug;}});
+      $("#native-share-article").addEventListener("click",async()=>{const share={title:a.title,text:a.description,url:location.origin+"/article/"+encodeURIComponent(a.slug)};if(navigator.share){try{await navigator.share(share)}catch{}}else{try{await navigator.clipboard.writeText(share.url);$("#native-share-article").textContent="Link copied ✓"}catch{}}});
+      $("#related-article-grid").innerHTML = "";
+      setPage("article",{noHistory:!!options.noHistory,url:"/article/"+encodeURIComponent(slug)});
+    } catch(error) {
+      $("#article-detail-content").innerHTML = '<div class="community-empty"><h2>Article not found</h2><p>This article may have been removed or is not publicly available.</p><button class="btn" type="button" data-page="community">Back to community articles</button></div>';
+      setPage("article",{noHistory:!!options.noHistory,url:"/article/"+encodeURIComponent(slug)});
+    }
+  }
+  document.addEventListener("click",event=>{
+    const member = event.target.closest("[data-community-slug]");
+    if (member) { event.preventDefault(); renderCommunityArticle(member.dataset.communitySlug); return; }
+    const open = event.target.closest("[data-open-member]");
+    if (open) { renderCommunityArticle(open.dataset.openMember); return; }
+    const mod = event.target.closest("[data-moderate]");
+    if (mod) {
+      const articleId=mod.dataset.moderate,status=mod.dataset.status;
+      mod.disabled=true;
+      endpoint("moderate-article",{action:"update",articleId,status},currentSession?.access_token)
+        .then(()=>loadModerationQueue()).catch(error=>{alert(error.message);mod.disabled=false;});
+    }
+  });
+  $("#publish-form")?.addEventListener("submit",submitArticle);
+  $("#sign-out-button")?.addEventListener("click",signOut);
+  $("#refresh-submissions")?.addEventListener("click",loadMyArticles);
+  window.addEventListener("load",()=>{ mountPublishCaptcha(); routeFromLocation(); });
+  if (document.readyState === "complete") { mountPublishCaptcha(); routeFromLocation(); }
+})();
