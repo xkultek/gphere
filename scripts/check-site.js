@@ -14,6 +14,7 @@ const requiredIds = [
   "profile-form",
   "profile-email-form",
   "profile-password-form",
+  "profile-current-password",
   "profile-sign-out"
 ];
 
