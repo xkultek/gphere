@@ -272,6 +272,8 @@
       }
       host.innerHTML = articles.map(memberCard).join("");
     } catch(error) {
+      cachedCommunityArticles = [];
+      renderMemberGrids([]);
       host.innerHTML = '<div class="community-empty"><h2>We could not load articles.</h2><p>'+esc(error.message)+' Please refresh the page in a moment.</p><button class="btn" type="button" id="retry-community">Try again</button></div>';
       $("#retry-community")?.addEventListener("click",loadCommunityArticles);
     }
@@ -321,6 +323,7 @@
   $("#publish-form")?.addEventListener("submit",submitArticle);
   $("#sign-out-button")?.addEventListener("click",signOut);
   $("#refresh-submissions")?.addEventListener("click",loadMyArticles);
+  renderMemberGrids([]);
   window.addEventListener("load",()=>{ routeFromLocation(); loadCommunityArticles(); });
   if (document.readyState === "complete") { routeFromLocation(); loadCommunityArticles(); }
 })();
